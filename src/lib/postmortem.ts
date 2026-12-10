@@ -48,8 +48,8 @@ export function linesToList(text: string | undefined): string {
   const lines = (text ?? '')
     .replace(/\r\n?/g, '\n')
     .split('\n')
-    .map((l) => l.trim().replace(/^(?:[-*•]|\d+[.)])\s+/, ''))
-    .filter(Boolean);
+    .map((l) => l.trim().replace(/^(?:[-*•]|\d+[.)])(?:\s+|$)/, '').trim())
+    .filter((l) => /[a-z0-9]/i.test(l));
   if (lines.length === 0) return PLACEHOLDER;
   return `<ul>${lines.map((l) => `<li>${inlineToStorage(l)}</li>`).join('')}</ul>`;
 }
