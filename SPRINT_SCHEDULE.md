@@ -11,8 +11,8 @@ Forge app id: bc7195a4-6de9-411a-a9d5-85c0fc6a6284 · environment: development.
 | 3 | Dec 14–16 | 2. Postmortem generation | Rovo agent + action creates Confluence page from template (light days — finals) | COMPLETED (Dec 10, ITS-6258 → ITO page 3899394) |
 | 4 | Dec 17–18 | 3. Action items | Create Jira follow-up tickets, link back to the incident | COMPLETED (Dec 10, ITS-6265..6267 linked to ITS-6258, page + comment updated) |
 | 5 | Dec 18–19 | 4. Trigger + polish | Auto-run on resolve (Jira event), UI polish, seeded demo data | COMPLETED (Dec 10: resolve nudge trigger, ENGS-32 demo incident + runbook, README) |
-| 6 | Dec 19 | 5. MCP (stretch) | Expose MCP server for bonus prize | OPTIONAL |
-| 7 | Dec 20–21 | 6. Ship assets | Demo video, README, install link, Devpost form | TODO |
+| 6 | Dec 19 | 5. MCP (stretch) | Expose MCP server for bonus prize | DEPLOYED (Dec 10, rovo:mcp with 4 tools; external client test pending) |
+| 7 | Dec 20–21 | 6. Ship assets | Demo video, README, install link, Devpost form | IN PROGRESS (README + prod deploy + submission kit done; link, video, form left) |
 | 8 | Dec 22 | 7. Submit | Submit by noon EST | TODO |
 
 ## Rules
