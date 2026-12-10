@@ -8,7 +8,7 @@ Forge app id: bc7195a4-6de9-411a-a9d5-85c0fc6a6284 · environment: development.
 |---|---|---|---|---|
 | 1 | Dec 10–11 | 0. Setup | Node 24 + Forge CLI, forge login, demo site, scaffold rovo-agent-rovo, deploy + install (Jira + Confluence), agent responds in Rovo chat | COMPLETED (Dec 10, verified via forge logs) |
 | 2 | Dec 12–14 | 1. Context gathering | Read incident ticket, comments, changelog, linked issues; search related Confluence pages | COMPLETED (Dec 10, verified on ITS-6258: 5 comments, 6 changelog entries, 5 Confluence pages) |
-| 3 | Dec 14–16 | 2. Postmortem generation | Rovo agent + action creates Confluence page from template (light days — finals) | TODO |
+| 3 | Dec 14–16 | 2. Postmortem generation | Rovo agent + action creates Confluence page from template (light days — finals) | COMPLETED (Dec 10, ITS-6258 → ITO page 3899394) |
 | 4 | Dec 17–18 | 3. Action items | Create Jira follow-up tickets, link back to the incident | TODO |
 | 5 | Dec 18–19 | 4. Trigger + polish | Auto-run on resolve (Jira event), UI polish, seeded demo data | TODO |
 | 6 | Dec 19 | 5. MCP (stretch) | Expose MCP server for bonus prize | OPTIONAL |
