@@ -31,6 +31,10 @@ flowchart LR
     P --> CV2[(Confluence REST v2<br/>pages)]
     F --> J
     F --> CV2
+    M[External MCP client<br/>Claude, Cursor, Rovo Studio] -->|rovo:mcp tools| C
+    M --> S
+    M --> P
+    M --> F
 ```
 
 | Piece | File | Notes |
@@ -48,6 +52,20 @@ flowchart LR
 - **Facts from APIs, prose from the model.** Dates, priority and durations come from Jira; the model writes only the narrative sections.
 - **No Forge LLM calls.** All reasoning runs through Rovo.
 - **Least privilege.** Read scopes for context; `write:page:confluence` and `write:jira-work` only for the two create actions.
+
+## Use it from any MCP client (Preview)
+
+The same four actions are exposed as MCP tools through a `rovo:mcp` module, so Claude, Cursor or any MCP-compatible client can run the postmortem workflow outside Rovo, with the signed-in user's permissions.
+
+1. A site admin enables the tools: admin.atlassian.com → **Apps → Sites → your site → Connected apps → Postmortem Agent → Tools → Expose tools to MCP-compatible apps**.
+2. Add the server to your client, e.g. Claude Code:
+   ```bash
+   claude mcp add --transport http postmortem https://mcp.atlassian.com/forge/bc7195a4-6de9-411a-a9d5-85c0fc6a6284
+   ```
+3. Complete the OAuth consent in the browser and pick your site.
+4. Ask: "Use the postmortem tools to draft a postmortem for ENGS-32 in the ENGS space."
+
+Tools: `get-incident-context`, `list-confluence-spaces`, `create-postmortem-page`, `create-action-items`. They are also available to custom agents in Rovo Studio (Tools → Add tools → Connected apps).
 
 ## Install (judges)
 

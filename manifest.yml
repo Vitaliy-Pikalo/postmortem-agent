@@ -69,6 +69,14 @@ modules:
         - list-confluence-spaces
         - create-postmortem-page
         - create-action-items
+  rovo:mcp:
+    - key: postmortem-mcp
+      name: Postmortem Agent tools
+      tools:
+        - get-incident-context
+        - list-confluence-spaces
+        - create-postmortem-page
+        - create-action-items
   action:
     - key: get-incident-context
       name: Get incident context
@@ -208,6 +216,14 @@ permissions:
     - read:page:confluence
     - write:page:confluence
 app:
+  rovo:
+    tag: postmort
+    description: Blameless incident postmortems in Confluence with linked Jira follow-up tickets
+    keywords:
+      - postmortem
+      - incident
+      - sre
+      - retro
   runtime:
     name: nodejs24.x
     memoryMB: 256
