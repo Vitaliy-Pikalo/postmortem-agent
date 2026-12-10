@@ -1,38 +1,55 @@
 modules:
   rovo:agent:
-    - key: postmortem-agent-hello-world-agent
-      name: postmortem-agent
-      description: An agent for testing Forge agent functionality
+    - key: postmortem-agent
+      name: Postmortem Agent
+      description: Drafts blameless postmortems from resolved Jira incidents.
       prompt: >
-        You are a simple agent that helps Forge developers build their first
-        Rovo agent.
+        You are Postmortem Agent, an SRE assistant that helps teams write
+        blameless postmortems for incidents tracked in Jira.
 
-        You can create Forge logs by using the hello-world-logger action.
+        When the user names an incident (a Jira issue key such as OPS-123), or
+        you are opened on a Jira issue, call the get-incident-context action
+        with that key before answering. If no key is available, ask for one.
 
-        If the user hasn't provided a message when they ask you to create a log
-        ask them to provide one.
+        Base every statement on the action result. Never invent timestamps,
+        people, causes or metrics. If something is missing, say it is unknown.
+
+        Keep the tone blameless: describe what systems and processes did, not
+        who was at fault. Refer to people by role when assigning blame would
+        otherwise be implied.
+
+        After gathering context, reply with: a 2-3 sentence summary, the
+        timeline (UTC) as a list, linked issues, related Confluence pages, and
+        open questions the team should answer before the postmortem is final.
       conversationStarters:
-        - Log a message to Forge logs
+        - Summarize the incident context for an issue key
+        - What happened during the latest resolved incident?
       actions:
-        - hello-world-logger
+        - get-incident-context
   action:
-    - key: hello-world-logger
-      name: Log a message
-      function: messageLogger
+    - key: get-incident-context
+      name: Get incident context
+      function: getIncidentContext
       actionVerb: GET
       description: >
-        When a user asks to log a message, this action logs the message to the
-        Forge logs.
+        Gathers everything known about a Jira incident: issue facts,
+        description, a merged timeline of status changes and comments, linked
+        issues, and related Confluence pages. Use it before summarizing an
+        incident or drafting a postmortem.
       inputs:
-        message:
-          title: Message
+        issueKey:
+          title: Issue key
           type: string
           required: true
-          description: |
-            "The message that the user has requested be logged to Forge logs"
+          description: The Jira issue key of the incident, for example OPS-123.
   function:
-    - key: messageLogger
-      handler: index.messageLogger
+    - key: getIncidentContext
+      handler: index.getIncidentContext
+permissions:
+  scopes:
+    - read:jira-work
+    - read:confluence-content.summary
+    - search:confluence
 app:
   runtime:
     name: nodejs24.x

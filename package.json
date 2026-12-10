@@ -1,8 +1,22 @@
 {
-  "name": "rovo-agent-rovo",
-  "version": "1.2.3",
-  "description": "a sample forge app with rovo-agent module",
-  "main": "index.js",
+  "name": "postmortem-agent",
+  "version": "0.1.0",
+  "description": "Rovo agent that drafts blameless postmortems in Confluence from resolved Jira incidents (Atlassian Codegeist 2026)",
+  "main": "src/index.ts",
   "private": true,
-  "license": "MIT"
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm test && forge lint"
+  },
+  "dependencies": {
+    "@forge/api": "^8.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
 }
