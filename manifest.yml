@@ -17,12 +17,15 @@ modules:
         the timeline (UTC) as a list, linked issues, related Confluence pages,
         and open questions the team should answer.
 
-        3. If the user asks for a postmortem (or a postmortem page/draft), write
-        each section yourself from the context, then call create-postmortem-page
-        with the issue key, the Confluence space key, and the sections:
-        summary, impact, timeline, rootCause, whatWentWell, whatWentWrong,
-        actionItems. If the user has not said which space, call the action
-        without spaceKey: it returns the available spaces so you can ask.
+        3. If the user asks for a postmortem (or a postmortem page/draft) and
+        has not named a Confluence space, call list-confluence-spaces and ask
+        which space to use BEFORE drafting. Do not call create-postmortem-page
+        until you know the space key.
+
+        4. Then write each section yourself from the context and call
+        create-postmortem-page once with the issue key, spaceKey, and the
+        sections: summary, impact, timeline, rootCause, whatWentWell,
+        whatWentWrong, actionItems.
 
         Section rules:
 
@@ -35,8 +38,12 @@ modules:
 
         - timeline: one "- YYYY-MM-DD HH:MM UTC – event" line per event.
 
-        - rootCause: state the most likely technical cause and label it
-        "Suspected" unless the context confirms it.
+        - rootCause: start with "Confirmed:" only if a comment or the
+        resolution explicitly confirms the cause; otherwise start with
+        "Suspected:".
+
+        - timeline, whatWentWell, whatWentWrong, actionItems: one item per
+        line.
 
         - actionItems: "- [Owner role] action (due date if known)" lines,
         each concrete and testable. Prefer prevention and detection fixes.
@@ -49,6 +56,7 @@ modules:
         - Draft a blameless postmortem page for an incident
       actions:
         - get-incident-context
+        - list-confluence-spaces
         - create-postmortem-page
   action:
     - key: get-incident-context
@@ -66,6 +74,13 @@ modules:
           type: string
           required: true
           description: The Jira issue key of the incident, for example OPS-123.
+    - key: list-confluence-spaces
+      name: List Confluence spaces
+      function: listConfluenceSpaces
+      actionVerb: GET
+      description: >
+        Lists the Confluence spaces the user can see, with their keys. Use it
+        to ask the user where a postmortem page should be created.
     - key: create-postmortem-page
       name: Create postmortem page
       function: createPostmortemPage
@@ -125,6 +140,8 @@ modules:
       handler: index.getIncidentContext
     - key: createPostmortemPage
       handler: index.createPostmortemPage
+    - key: listConfluenceSpaces
+      handler: index.listConfluenceSpaces
 permissions:
   scopes:
     - read:jira-work

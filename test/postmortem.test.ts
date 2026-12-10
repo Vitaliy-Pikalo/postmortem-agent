@@ -92,3 +92,31 @@ describe('renderPostmortemStorage', () => {
     expect(xml).toContain('<td><p>Unknown</p></td>');
   });
 });
+
+describe('list sections and UTC formatting', () => {
+  it('renders each line as a bullet and strips existing markers', async () => {
+    const { linesToList } = await import('../src/lib/postmortem');
+    expect(linesToList('2025-12-12 21:07 UTC – Created\n\n- 21:08 UTC – Assigned\n2. Fixed')).toBe(
+      '<ul><li>2025-12-12 21:07 UTC – Created</li><li>21:08 UTC – Assigned</li><li>Fixed</li></ul>',
+    );
+    expect(linesToList('')).toContain('To be completed');
+  });
+
+  it('formats Jira timestamps as UTC', async () => {
+    const { formatUtc } = await import('../src/lib/postmortem');
+    expect(formatUtc('2025-12-12T16:07:59.777-0500')).toBe('2025-12-12 21:07 UTC');
+    expect(formatUtc('2026-12-01T10:00:00.000+0000')).toBe('2026-12-01 10:00 UTC');
+    expect(formatUtc(null)).toBeUndefined();
+    expect(formatUtc('not a date')).toBe('not a date');
+  });
+
+  it('uses bullets for the timeline even without "- " prefixes', () => {
+    const xml = renderPostmortemStorage(
+      { key: 'OPS-1', summary: 's', created: '2025-12-12T16:07:59.777-0500' },
+      { timeline: '21:07 UTC – Created\n21:19 UTC – Resolved' },
+      new Date('2026-12-10T00:00:00Z'),
+    );
+    expect(xml).toContain('<h2>Timeline</h2><ul><li>21:07 UTC – Created</li><li>21:19 UTC – Resolved</li></ul>');
+    expect(xml).toContain('<td><p>2025-12-12 21:07 UTC</p></td>');
+  });
+});

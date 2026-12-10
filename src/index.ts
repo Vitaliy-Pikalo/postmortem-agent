@@ -66,6 +66,18 @@ export async function getIncidentContext(payload: ContextPayload): Promise<strin
   }
 }
 
+/** Rovo action: list-confluence-spaces (read-only, so no confirmation card). */
+export async function listConfluenceSpaces(): Promise<string> {
+  try {
+    const spaces = await listSpaces(25);
+    if (spaces.length === 0) return 'No Confluence spaces are visible to this user.';
+    return `Confluence spaces the user can use:\n${spaces.map((s) => `- ${s.key}: ${s.name}`).join('\n')}`;
+  } catch (err) {
+    console.error('list-confluence-spaces failed', err);
+    return `Could not list Confluence spaces: ${err instanceof Error ? err.message : String(err)}`;
+  }
+}
+
 /** Rovo action: create-postmortem-page */
 export async function createPostmortemPage(payload: CreatePagePayload): Promise<string> {
   const key = normaliseIssueKey(payload.issueKey ?? payload.context?.jira?.issueKey);

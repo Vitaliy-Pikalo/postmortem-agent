@@ -28,16 +28,40 @@ export interface IncidentFacts {
   timeToResolve?: string | null;
 }
 
-/** Template order and headings. Keys match the Rovo action inputs. */
-export const SECTION_ORDER: { key: keyof PostmortemSections; heading: string }[] = [
+/**
+ * Template order and headings. Keys match the Rovo action inputs.
+ * `list: true` sections always render one bullet per line, because the model
+ * does not reliably prefix lines with "- ".
+ */
+export const SECTION_ORDER: { key: keyof PostmortemSections; heading: string; list?: boolean }[] = [
   { key: 'summary', heading: 'Summary' },
   { key: 'impact', heading: 'Impact' },
-  { key: 'timeline', heading: 'Timeline' },
+  { key: 'timeline', heading: 'Timeline', list: true },
   { key: 'rootCause', heading: 'Root Cause' },
-  { key: 'whatWentWell', heading: 'What Went Well' },
-  { key: 'whatWentWrong', heading: 'What Went Wrong' },
-  { key: 'actionItems', heading: 'Action Items' },
+  { key: 'whatWentWell', heading: 'What Went Well', list: true },
+  { key: 'whatWentWrong', heading: 'What Went Wrong', list: true },
+  { key: 'actionItems', heading: 'Action Items', list: true },
 ];
+
+/** Renders every non-empty line as a bullet (stripping any existing marker). */
+export function linesToList(text: string | undefined): string {
+  const lines = (text ?? '')
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((l) => l.trim().replace(/^(?:[-*•]|\d+[.)])\s+/, ''))
+    .filter(Boolean);
+  if (lines.length === 0) return PLACEHOLDER;
+  return `<ul>${lines.map((l) => `<li>${inlineToStorage(l)}</li>`).join('')}</ul>`;
+}
+
+/** "2025-12-12T16:07:59.777-0500" -> "2025-12-12 21:07 UTC"; passes through unparseable input. */
+export function formatUtc(iso: string | null | undefined): string | undefined {
+  if (!iso) return undefined;
+  // Jira uses "+0000"-style offsets, which Date.parse accepts only with a colon.
+  const ms = Date.parse(iso.replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
+  if (!Number.isFinite(ms)) return iso;
+  return `${new Date(ms).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+}
 
 const PLACEHOLDER = '<p><em>To be completed by the team.</em></p>';
 const TITLE_MAX = 200;
@@ -136,14 +160,15 @@ export function renderPostmortemStorage(
     factRow('Incident', `${incidentLink} – ${escapeXml(facts.summary)}`),
     factRow('Priority', escapeXml(facts.priority ?? 'Unknown')),
     factRow('Status', escapeXml(facts.status ?? 'Unknown')),
-    factRow('Started (created)', escapeXml(facts.created ?? 'Unknown')),
-    factRow('Resolved', escapeXml(facts.resolved ?? 'Not resolved')),
+    factRow('Started (created)', escapeXml(formatUtc(facts.created) ?? 'Unknown')),
+    factRow('Resolved', escapeXml(formatUtc(facts.resolved) ?? 'Not resolved')),
     factRow('Time to resolve', escapeXml(facts.timeToResolve ?? 'Unknown')),
   ].join('');
   const table = `<table><tbody>${rows}</tbody></table>`;
 
   const body = SECTION_ORDER.map(
-    ({ key, heading }) => `<h2>${heading}</h2>${blocksToStorage(sections[key])}`,
+    ({ key, heading, list }) =>
+      `<h2>${heading}</h2>${list ? linesToList(sections[key]) : blocksToStorage(sections[key])}`,
   ).join('');
 
   return banner + table + body;
