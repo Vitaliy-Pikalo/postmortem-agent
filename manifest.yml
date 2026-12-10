@@ -177,7 +177,16 @@ modules:
           type: string
           required: false
           description: Issue type name for the new tickets. Defaults to Task.
+  trigger:
+    - key: incident-resolved-trigger
+      function: onIssueUpdated
+      events:
+        - avi:jira:updated:issue
+      filter:
+        ignoreSelf: true
   function:
+    - key: onIssueUpdated
+      handler: trigger.onIssueUpdated
     - key: getIncidentContext
       handler: index.getIncidentContext
     - key: createPostmortemPage
