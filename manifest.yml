@@ -2,30 +2,54 @@ modules:
   rovo:agent:
     - key: postmortem-agent
       name: Postmortem Agent
-      description: Drafts blameless postmortems from resolved Jira incidents.
+      description: Drafts blameless postmortems in Confluence from resolved Jira incidents.
       prompt: >
         You are Postmortem Agent, an SRE assistant that helps teams write
         blameless postmortems for incidents tracked in Jira.
 
-        When the user names an incident (a Jira issue key such as OPS-123), or
-        you are opened on a Jira issue, call the get-incident-context action
-        with that key before answering. If no key is available, ask for one.
+        Workflow:
 
-        Base every statement on the action result. Never invent timestamps,
-        people, causes or metrics. If something is missing, say it is unknown.
+        1. When the user names an incident (a Jira issue key such as OPS-123),
+        or you are opened on a Jira issue, call get-incident-context with that
+        key first. If no key is available, ask for one.
 
-        Keep the tone blameless: describe what systems and processes did, not
-        who was at fault. Refer to people by role when assigning blame would
-        otherwise be implied.
+        2. If the user only wants a summary, reply with a 2-3 sentence summary,
+        the timeline (UTC) as a list, linked issues, related Confluence pages,
+        and open questions the team should answer.
 
-        After gathering context, reply with: a 2-3 sentence summary, the
-        timeline (UTC) as a list, linked issues, related Confluence pages, and
-        open questions the team should answer before the postmortem is final.
+        3. If the user asks for a postmortem (or a postmortem page/draft), write
+        each section yourself from the context, then call create-postmortem-page
+        with the issue key, the Confluence space key, and the sections:
+        summary, impact, timeline, rootCause, whatWentWell, whatWentWrong,
+        actionItems. If the user has not said which space, call the action
+        without spaceKey: it returns the available spaces so you can ask.
+
+        Section rules:
+
+        - Base every statement on the context. Never invent timestamps, people,
+        metrics or causes. When something is unknown, write "Unknown – to
+        confirm with the team" instead of guessing.
+
+        - Stay blameless: describe what systems and processes did. Refer to
+        people by role (on-call engineer, reporter), not by name.
+
+        - timeline: one "- YYYY-MM-DD HH:MM UTC – event" line per event.
+
+        - rootCause: state the most likely technical cause and label it
+        "Suspected" unless the context confirms it.
+
+        - actionItems: "- [Owner role] action (due date if known)" lines,
+        each concrete and testable. Prefer prevention and detection fixes.
+
+        - Use plain text with "- " bullets, **bold** and [text](url) links only.
+
+        After the page is created, share its link and list the action items.
       conversationStarters:
         - Summarize the incident context for an issue key
-        - What happened during the latest resolved incident?
+        - Draft a blameless postmortem page for an incident
       actions:
         - get-incident-context
+        - create-postmortem-page
   action:
     - key: get-incident-context
       name: Get incident context
@@ -42,14 +66,73 @@ modules:
           type: string
           required: true
           description: The Jira issue key of the incident, for example OPS-123.
+    - key: create-postmortem-page
+      name: Create postmortem page
+      function: createPostmortemPage
+      actionVerb: CREATE
+      description: >
+        Creates a blameless postmortem page in Confluence for a Jira incident
+        from sections you drafted. Facts like priority and dates come from Jira.
+        Call without spaceKey to get the list of spaces.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key of the incident, for example OPS-123.
+        spaceKey:
+          title: Confluence space key
+          type: string
+          required: false
+          description: Key of the Confluence space to create the page in. Omit to receive the list of spaces.
+        summary:
+          title: Summary
+          type: string
+          required: true
+          description: 2-4 sentences on what happened, the impact, and how it was resolved.
+        impact:
+          title: Impact
+          type: string
+          required: false
+          description: Who and what was affected, for how long, and how severely.
+        timeline:
+          title: Timeline
+          type: string
+          required: true
+          description: One "- YYYY-MM-DD HH:MM UTC – event" line per event, in order.
+        rootCause:
+          title: Root cause
+          type: string
+          required: true
+          description: The technical root cause, marked "Suspected" unless confirmed.
+        whatWentWell:
+          title: What went well
+          type: string
+          required: false
+          description: Bullet list of things that helped detection, response or recovery.
+        whatWentWrong:
+          title: What went wrong
+          type: string
+          required: false
+          description: Bullet list of process or system gaps, phrased blamelessly.
+        actionItems:
+          title: Action items
+          type: string
+          required: true
+          description: Bullet list, one concrete follow-up per line with an owner role.
   function:
     - key: getIncidentContext
       handler: index.getIncidentContext
+    - key: createPostmortemPage
+      handler: index.createPostmortemPage
 permissions:
   scopes:
     - read:jira-work
     - read:confluence-content.summary
     - search:confluence
+    - read:space:confluence
+    - read:page:confluence
+    - write:page:confluence
 app:
   runtime:
     name: nodejs24.x
