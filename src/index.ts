@@ -6,9 +6,25 @@
  * - create-postmortem-page: writes a blameless postmortem page to Confluence
  *   from section text the agent drafted, plus facts read directly from Jira.
  */
-import { formatDuration, renderIncidentContext } from './lib/context';
+import {
+  buildFollowUpStorage,
+  buildIncidentComment,
+  buildTicketDescription,
+  parseActionItems,
+  splitDuplicates,
+  type CreatedTicket,
+} from './lib/actions';
+import { extractLinkedIssues, formatDuration, renderIncidentContext } from './lib/context';
 import { buildPostmortemTitle, renderPostmortemStorage, type PostmortemSections } from './lib/postmortem';
 import {
+  addComment,
+  appendToPage,
+  bulkCreateIssues,
+  chooseIssueType,
+  getCreatableIssueTypes,
+  getPage,
+  linkRelates,
+  type PageWithBody,
   createPage,
   findSpaceByKey,
   getChangelog,
@@ -121,9 +137,121 @@ export async function createPostmortemPage(payload: CreatePagePayload): Promise<
     const storage = renderPostmortemStorage(facts, payload, now);
     const page = await createPage(space.id, title, storage);
     console.log(`create-postmortem-page ${key}: created page ${page.id} in ${space.key}`);
-    return `Created the postmortem page "${page.title}" in space ${space.key}: ${page.url}`;
+    return `Created the postmortem page "${page.title}" in space ${space.key} (pageId ${page.id}): ${page.url}`;
   } catch (err) {
     console.error(`create-postmortem-page ${key} failed`, err);
     return `Could not create the postmortem page for ${key}: ${describeError(err, key)}`;
+  }
+}
+
+// ------------------------------------------------------------ Phase 3
+
+interface ActionItemsPayload extends ContextPayload {
+  actionItems?: string;
+  projectKey?: string;
+  issueType?: string;
+  pageId?: string | number;
+}
+
+/**
+ * Rovo action: create-action-items
+ *
+ * Creates one Jira ticket per action item, links each to the incident
+ * ("relates to"), skips items that already exist as linked issues, appends the
+ * tickets to the postmortem page (when pageId is given) and comments on the
+ * incident. Each follow-up step is best-effort so one failure does not undo
+ * tickets that were already created.
+ */
+export async function createActionItems(payload: ActionItemsPayload): Promise<string> {
+  const key = normaliseIssueKey(payload.issueKey ?? payload.context?.jira?.issueKey);
+  if (!key) return 'That is not a valid Jira issue key. Ask the user which incident these action items belong to.';
+
+  const items = parseActionItems(payload.actionItems);
+  if (items.length === 0) return 'No action items were provided. Pass one action item per line, e.g. "- [SRE] Add a latency alert".';
+
+  try {
+    const [incident, baseUrl] = await Promise.all([getIssue(key), getJiraBaseUrl()]);
+    const projectKey = String(payload.projectKey ?? '').trim().toUpperCase() || key.split('-')[0];
+
+    // Skip anything already linked to the incident (e.g. the action was re-run).
+    const linkedSummaries = extractLinkedIssues(incident).map((l) => l.summary);
+    const { toCreate, duplicates } = splitDuplicates(items, linkedSummaries);
+
+    const pageId = String(payload.pageId ?? '').trim();
+    let page: PageWithBody | undefined;
+    const notes: string[] = [];
+    if (pageId) {
+      try {
+        page = await getPage(pageId);
+      } catch (err) {
+        notes.push(`Could not read postmortem page ${pageId}, so it was not updated.`);
+        console.warn('getPage failed', err);
+      }
+    }
+
+    let created: CreatedTicket[] = [];
+    const failures: string[] = [];
+    if (toCreate.length > 0) {
+      const type = chooseIssueType(await getCreatableIssueTypes(projectKey), payload.issueType);
+      if (!type) return `No creatable issue types were found in project ${projectKey}. Ask the user for another projectKey.`;
+
+      const result = await bulkCreateIssues(
+        toCreate.map((item) => ({
+          fields: {
+            project: { key: projectKey },
+            issuetype: { id: type.id },
+            summary: item.summary,
+            description: buildTicketDescription(item, key, page?.url),
+            labels: ['postmortem-action'],
+          },
+        })),
+      );
+      created = result.created.map((c) => ({ key: c.key, summary: toCreate[c.index]?.summary ?? '' }));
+      for (const e of result.errors) failures.push(`"${toCreate[e.index]?.summary}": ${e.message}`);
+      console.log(`create-action-items ${key}: created ${created.length} ${type.name}(s) in ${projectKey}, ${failures.length} failed`);
+
+      for (const ticket of created) {
+        try {
+          await linkRelates(ticket.key, key);
+        } catch (err) {
+          notes.push(`Could not link ${ticket.key} to ${key}.`);
+          console.warn('link failed', err);
+        }
+      }
+    }
+
+    if (created.length > 0 && page) {
+      try {
+        await appendToPage(page, buildFollowUpStorage(created, baseUrl), 'Postmortem Agent: added Jira follow-ups');
+      } catch (err) {
+        notes.push(`Could not add the tickets to the postmortem page.`);
+        console.warn('appendToPage failed', err);
+      }
+    }
+
+    if (created.length > 0) {
+      try {
+        await addComment(key, buildIncidentComment(created, page?.url));
+      } catch (err) {
+        notes.push(`Could not comment on ${key}.`);
+        console.warn('addComment failed', err);
+      }
+    }
+
+    const lines: string[] = [];
+    if (created.length > 0) {
+      lines.push(`Created ${created.length} follow-up ticket(s) linked to ${key}:`);
+      for (const t of created) lines.push(`- ${baseUrl ? `${baseUrl}/browse/${t.key}` : t.key} – ${t.summary}`);
+    } else {
+      lines.push('No new tickets were created.');
+    }
+    if (duplicates.length > 0) lines.push(`Skipped ${duplicates.length} item(s) already linked to ${key}: ${duplicates.map((d) => d.summary).join('; ')}`);
+    if (failures.length > 0) lines.push(`Failed: ${failures.join(' | ')}`);
+    if (page && created.length > 0 && !notes.some((n) => n.includes('postmortem page'))) lines.push(`Added the tickets to the postmortem page: ${page.url}`);
+    lines.push(...notes);
+    return lines.join('\n');
+  } catch (err) {
+    console.error(`create-action-items ${key} failed`, err);
+    return `Could not create action items for ${key}: ${describeError(err, key)}`;
   }
 }

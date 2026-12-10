@@ -149,3 +149,132 @@ export async function createPage(spaceId: string, title: string, storageXml: str
   const url = `${page._links?.base ?? ''}${page._links?.webui ?? ''}`;
   return { id: page.id, title: page.title, url };
 }
+
+// ------------------------------------------------- Jira writes (Phase 3)
+
+export interface IssueType {
+  id: string;
+  name: string;
+  subtask?: boolean;
+}
+
+/** Issue types the user can create in a project (createmeta, paginated API). */
+export async function getCreatableIssueTypes(projectKey: string): Promise<IssueType[]> {
+  const res = await api.asUser().requestJira(route`/rest/api/3/issue/createmeta/${projectKey}/issuetypes?maxResults=50`);
+  const data = await readJson<{ issueTypes?: IssueType[]; values?: IssueType[] }>(res, `Reading issue types of ${projectKey}`);
+  return data.issueTypes ?? data.values ?? [];
+}
+
+/** Picks the requested type, else Task, else the first non-subtask, non-incident type. */
+export function chooseIssueType(types: IssueType[], requested?: string): IssueType | undefined {
+  const usable = types.filter((t) => !t.subtask);
+  const byName = (name: string) => usable.find((t) => t.name.toLowerCase() === name.toLowerCase());
+  return (
+    (requested ? byName(requested) : undefined) ??
+    byName('Task') ??
+    usable.find((t) => !/incident/i.test(t.name)) ??
+    usable[0]
+  );
+}
+
+export interface BulkCreateResult {
+  created: { key: string; index: number }[];
+  errors: { index: number; message: string }[];
+}
+
+export async function bulkCreateIssues(issueUpdates: { fields: Record<string, unknown> }[]): Promise<BulkCreateResult> {
+  const res = await api.asUser().requestJira(route`/rest/api/3/issue/bulk`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ issueUpdates }),
+  });
+  // Bulk create returns 201 on full success and 400 with partial results otherwise.
+  const body = await res.text();
+  const data = (body ? JSON.parse(body) : {}) as {
+    issues?: { key: string }[];
+    errors?: { failedElementNumber: number; elementErrors?: { errors?: Record<string, string>; errorMessages?: string[] } }[];
+    errorMessages?: string[];
+  };
+  if (!res.ok && !data.issues?.length && !data.errors?.length) {
+    throw new ProductError(res.status, `Creating issues failed with HTTP ${res.status}: ${body.slice(0, 300)}`);
+  }
+
+  const failed = new Set((data.errors ?? []).map((e) => e.failedElementNumber));
+  const createdIndexes = issueUpdates.map((_, i) => i).filter((i) => !failed.has(i));
+  return {
+    created: (data.issues ?? []).map((issue, n) => ({ key: issue.key, index: createdIndexes[n] ?? n })),
+    errors: (data.errors ?? []).map((e) => ({
+      index: e.failedElementNumber,
+      message: [
+        ...(e.elementErrors?.errorMessages ?? []),
+        ...Object.entries(e.elementErrors?.errors ?? {}).map(([field, msg]) => `${field}: ${msg}`),
+      ].join('; ') || 'unknown error',
+    })),
+  };
+}
+
+/** Links `fromKey` to `toKey` with the "Relates" link type. */
+export async function linkRelates(fromKey: string, toKey: string): Promise<void> {
+  const res = await api.asUser().requestJira(route`/rest/api/3/issueLink`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: { name: 'Relates' }, inwardIssue: { key: fromKey }, outwardIssue: { key: toKey } }),
+  });
+  await readJson(res, `Linking ${fromKey} to ${toKey}`);
+}
+
+export async function addComment(issueKey: string, adfBody: object): Promise<void> {
+  const res = await api.asUser().requestJira(route`/rest/api/3/issue/${issueKey}/comment`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ body: adfBody }),
+  });
+  await readJson(res, `Commenting on ${issueKey}`);
+}
+
+// ------------------------------------------ Confluence page updates
+
+export interface PageWithBody {
+  id: string;
+  title: string;
+  status: string;
+  version: number;
+  storage: string;
+  url: string;
+}
+
+export async function getPage(pageId: string): Promise<PageWithBody> {
+  const res = await api.asUser().requestConfluence(route`/wiki/api/v2/pages/${pageId}?body-format=storage`);
+  const page = await readJson<{
+    id: string;
+    title: string;
+    status: string;
+    version?: { number?: number };
+    body?: { storage?: { value?: string } };
+    _links?: { base?: string; webui?: string };
+  }>(res, `Reading page ${pageId}`);
+  return {
+    id: page.id,
+    title: page.title,
+    status: page.status,
+    version: page.version?.number ?? 1,
+    storage: page.body?.storage?.value ?? '',
+    url: `${page._links?.base ?? ''}${page._links?.webui ?? ''}`,
+  };
+}
+
+/** Appends storage XHTML to the end of a page, bumping its version. */
+export async function appendToPage(page: PageWithBody, storageXml: string, message: string): Promise<void> {
+  const res = await api.asUser().requestConfluence(route`/wiki/api/v2/pages/${page.id}`, {
+    method: 'PUT',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      id: page.id,
+      status: page.status || 'current',
+      title: page.title,
+      body: { representation: 'storage', value: page.storage + storageXml },
+      version: { number: page.version + 1, message },
+    }),
+  });
+  await readJson(res, `Updating page ${page.id}`);
+}

@@ -50,7 +50,14 @@ modules:
 
         - Use plain text with "- " bullets, **bold** and [text](url) links only.
 
-        After the page is created, share its link and list the action items.
+        After the page is created, share its link, list the action items, and
+        offer to create Jira follow-up tickets for them.
+
+        5. When the user wants follow-up tickets, call create-action-items once
+        with the issue key, the same actionItems lines, and the pageId from the
+        create-postmortem-page result. Only pass projectKey if the user names a
+        project; otherwise tickets go to the incident's project. Then list the
+        created ticket links, and mention any skipped or failed items.
       conversationStarters:
         - Summarize the incident context for an issue key
         - Draft a blameless postmortem page for an incident
@@ -58,6 +65,7 @@ modules:
         - get-incident-context
         - list-confluence-spaces
         - create-postmortem-page
+        - create-action-items
   action:
     - key: get-incident-context
       name: Get incident context
@@ -135,6 +143,40 @@ modules:
           type: string
           required: true
           description: Bullet list, one concrete follow-up per line with an owner role.
+    - key: create-action-items
+      name: Create action item tickets
+      function: createActionItems
+      actionVerb: CREATE
+      description: >
+        Creates one Jira follow-up ticket per postmortem action item, links each
+        to the incident, adds them to the postmortem page and comments on the
+        incident. Items already linked to the incident are skipped.
+      inputs:
+        issueKey:
+          title: Incident issue key
+          type: string
+          required: true
+          description: The Jira issue key of the incident, for example OPS-123.
+        actionItems:
+          title: Action items
+          type: string
+          required: true
+          description: One action per line, formatted "- [Owner role] action (due date if known)".
+        pageId:
+          title: Postmortem page ID
+          type: string
+          required: false
+          description: The pageId returned by create-postmortem-page, so tickets are added to that page.
+        projectKey:
+          title: Jira project key
+          type: string
+          required: false
+          description: Project for the new tickets. Defaults to the incident's project.
+        issueType:
+          title: Issue type
+          type: string
+          required: false
+          description: Issue type name for the new tickets. Defaults to Task.
   function:
     - key: getIncidentContext
       handler: index.getIncidentContext
@@ -142,9 +184,12 @@ modules:
       handler: index.createPostmortemPage
     - key: listConfluenceSpaces
       handler: index.listConfluenceSpaces
+    - key: createActionItems
+      handler: index.createActionItems
 permissions:
   scopes:
     - read:jira-work
+    - write:jira-work
     - read:confluence-content.summary
     - search:confluence
     - read:space:confluence
