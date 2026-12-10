@@ -37,6 +37,9 @@ modules:
         people by role (on-call engineer, reporter), not by name.
 
         - timeline: one "- YYYY-MM-DD HH:MM UTC – event" line per event.
+        Comments that start with their own time (e.g. "14:02 UTC – ...") are
+        an incident log written during or after the incident: use those stated
+        times, on the comment's date, instead of the comment's posted time.
 
         - rootCause: start with "Confirmed:" only if a comment or the
         resolution explicitly confirms the cause; otherwise start with
