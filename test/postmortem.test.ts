@@ -120,3 +120,19 @@ describe('list sections and UTC formatting', () => {
     expect(xml).toContain('<td><p>2025-12-12 21:07 UTC</p></td>');
   });
 });
+
+describe('unwrapSection', () => {
+  it('strips whole-section backticks and fences but keeps inline code', async () => {
+    const { unwrapSection, linesToList, blocksToStorage } = await import('../src/lib/postmortem');
+    expect(unwrapSection('`- a\n- b`')).toBe('- a\n- b');
+    expect(unwrapSection('```\n- a\n- b\n```')).toBe('- a\n- b');
+    expect(unwrapSection('`A deployment caused it.')).toBe('A deployment caused it.');
+    expect(unwrapSection('Use `kubectl` to roll back')).toBe('Use `kubectl` to roll back');
+    expect(linesToList('`- The query was not tested\n- Canary helped.`')).toBe(
+      '<ul><li>The query was not tested</li><li>Canary helped.</li></ul>',
+    );
+    expect(blocksToStorage('`A deployment of checkout-api added a slow query.`')).toBe(
+      '<p>A deployment of checkout-api added a slow query.</p>',
+    );
+  });
+});

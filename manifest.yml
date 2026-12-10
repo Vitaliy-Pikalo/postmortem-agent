@@ -52,6 +52,7 @@ modules:
         each concrete and testable. Prefer prevention and detection fixes.
 
         - Use plain text with "- " bullets, **bold** and [text](url) links only.
+        Never wrap a section in backticks or code blocks.
 
         After the page is created, share its link, list the action items, and
         offer to create Jira follow-up tickets for them.

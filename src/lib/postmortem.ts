@@ -43,9 +43,27 @@ export const SECTION_ORDER: { key: keyof PostmortemSections; heading: string; li
   { key: 'actionItems', heading: 'Action Items', list: true },
 ];
 
+/**
+ * Models sometimes wrap a whole section in backticks or a ``` fence when they
+ * pass it as an action input. Strip that wrapper so it doesn't reach the page.
+ */
+export function unwrapSection(text: string | undefined): string {
+  let t = (text ?? '').replace(/\r\n?/g, '\n').trim();
+  const fence = t.match(/^```[a-z]*\n([\s\S]*?)\n?```$/i);
+  if (fence) t = fence[1].trim();
+  // A single backtick pair around the whole text (not inline code inside it).
+  if (t.startsWith('`') && t.endsWith('`') && !t.startsWith('``') && t.length > 1) {
+    const inner = t.slice(1, -1);
+    if (!inner.includes('`')) t = inner.trim();
+  }
+  // A lone leading or trailing backtick left over from a broken wrapper.
+  if ((t.match(/`/g) ?? []).length === 1) t = t.replace('`', '').trim();
+  return t;
+}
+
 /** Renders every non-empty line as a bullet (stripping any existing marker). */
 export function linesToList(text: string | undefined): string {
-  const lines = (text ?? '')
+  const lines = unwrapSection(text)
     .replace(/\r\n?/g, '\n')
     .split('\n')
     .map((l) => l.trim().replace(/^(?:[-*•]|\d+[.)])(?:\s+|$)/, '').trim())
@@ -86,7 +104,7 @@ type Block = { kind: 'p' | 'ul' | 'ol' | 'h3'; lines: string[] };
 
 /** Converts lightly formatted multi-line text into storage XHTML blocks. */
 export function blocksToStorage(text: string | undefined): string {
-  const source = (text ?? '').replace(/\r\n?/g, '\n').trim();
+  const source = unwrapSection(text);
   if (!source) return PLACEHOLDER;
 
   const blocks: Block[] = [];
