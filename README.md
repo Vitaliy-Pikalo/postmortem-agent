@@ -44,7 +44,7 @@ flowchart LR
 | Product API calls | `src/products.ts` | All `asUser()`, so results respect the chatting user's permissions |
 | Resolve trigger | `src/trigger.ts` | Runs `asApp()`; issue property makes it once-only |
 | Pure logic | `src/lib/*.ts` | ADF → text, timeline, CQL, storage-format rendering, action-item parsing |
-| Tests | `test/*.test.ts` | Vitest, 40 tests |
+| Tests | `test/*.test.ts` | Vitest, 41 tests |
 
 **Design choices**
 
